@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HM Background Remover</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700&family=Instrument+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:         #0C0C0E;
+    --surface:    #141416;
+    --surface2:   #1C1C20;
+    --border:     rgba(255,255,255,0.08);
+    --border-hover: rgba(255,255,255,0.16);
+    --text:       #F0EEE8;
+    --muted:      #6B6A66;
+    --accent:     #C8F04C;
+    --accent-dim: rgba(200,240,76,0.12);
+    --accent-hover: #D4F566;
+    --danger:     #F04C4C;
+    --danger-dim: rgba(240,76,76,0.12);
+    --radius:     12px;
+    --radius-lg:  20px;
+    --display:    'Syne', sans-serif;
+    --body:       'Instrument Sans', sans-serif;
+  }
+
+  body {
+    font-family: var(--body);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1rem 5rem;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+  .header .logo {
+    font-family: var(--display);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1rem;
+  }
+  .header h1 {
+    font-family: var(--display);
+    font-size: clamp(32px, 5vw, 52px);
+    font-weight: 700;
+    letter-spacing: -1px;
+    line-height: 1.1;
+    margin-bottom: 0.75rem;
+  }
+  .header h1 span {
+    color: var(--accent);
+  }
+  .header p {
+    font-size: 15px;
+    color: var(--muted);
+    max-width: 400px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  /* ── Main card ── */
+  .card {
+    width: 100%;
+    max-width: 640px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  /* ── Drop zone ── */
+  .dropzone {
+    padding: 3rem 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.2s;
+    position: relative;
+    min-height: 260px;
+  }
+  .dropzone:hover, .dropzone.dragover {
+    background: var(--accent-dim);
+  }
+  .dropzone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .dz-icon {
+    width: 56px; height: 56px;
+    border: 1.5px solid var(--border-hover);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 1.25rem;
+    background: var(--surface2);
+    transition: border-color 0.2s;
+  }
+  .dropzone:hover .dz-icon { border-color: var(--accent); }
+  .dz-icon svg { width: 24px; height: 24px; stroke: var(--muted); transition: stroke 0.2s; }
+  .dropzone:hover .dz-icon svg { stroke: var(--accent); }
+  .dz-title {
+    font-family: var(--display);
+    font-size: 16px; font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .dz-sub {
+    font-size: 13px; color: var(--muted); text-align: center;
+  }
+  .dz-formats {
+    margin-top: 1.25rem;
+    display: flex; gap: 6px;
+  }
+  .fmt-pill {
+    font-size: 11px; font-weight: 500;
+    padding: 3px 10px; border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: monospace;
+  }
+
+  /* ── Preview state ── */
+  .preview-area {
+    display: none;
+    padding: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .preview-area.visible { display: block; }
+  .preview-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .preview-box {
+    border-radius: var(--radius);
+    overflow: hidden;
+    position: relative;
+    aspect-ratio: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .preview-box img {
+    width: 100%; height: 100%;
+    object-fit: contain;
+  }
+  /* Checkerboard bg for transparency preview */
+  .preview-box.transparent-bg {
+    background-image:
+      linear-gradient(45deg, #2a2a2a 25%, transparent 25%),
+      linear-gradient(-45deg, #2a2a2a 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #2a2a2a 75%),
+      linear-gradient(-45deg, transparent 75%, #2a2a2a 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+  }
+  .preview-label {
+    font-size: 11px; font-weight: 500; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+  .preview-placeholder {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    color: var(--muted); font-size: 12px;
+  }
+  .preview-placeholder svg { width: 28px; height: 28px; opacity: 0.3; }
+
+  /* ── Bottom bar ── */
+  .bottom-bar {
+    padding: 1.25rem 1.5rem;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .file-info {
+    font-size: 13px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 280px;
+  }
+  .file-info span { color: var(--text); font-weight: 500; }
+
+  .btn {
+    padding: 10px 22px;
+    font-size: 14px; font-weight: 500;
+    font-family: var(--body);
+    border-radius: var(--radius);
+    cursor: pointer; border: none;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #0C0C0E;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-ghost {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn-ghost:hover { border-color: var(--border-hover); background: var(--surface2); }
+  .btn-download {
+    background: var(--accent);
+    color: #0C0C0E;
+    text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-download:hover { background: var(--accent-hover); }
+
+  /* ── Processing overlay ── */
+  .processing {
+    display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    padding: 3rem 2rem; gap: 1rem;
+    border-bottom: 1px solid var(--border);
+    min-height: 260px;
+  }
+  .processing.visible { display: flex; }
+  .spinner-ring {
+    width: 48px; height: 48px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .processing p { font-size: 14px; color: var(--muted); }
+  .processing strong { color: var(--text); font-family: var(--display); }
+
+  /* ── Error ── */
+  .error-msg {
+    display: none;
+    margin: 1rem 1.5rem 0;
+    padding: 10px 14px;
+    background: var(--danger-dim);
+    border: 1px solid rgba(240,76,76,0.2);
+    border-radius: var(--radius);
+    font-size: 13px;
+    color: var(--danger);
+  }
+  .error-msg.visible { display: block; }
+
+  /* ── Result bar ── */
+  .result-bar {
+    display: none;
+    padding: 1.25rem 1.5rem;
+    align-items: center; justify-content: space-between; gap: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .result-bar.visible { display: flex; }
+  .result-info { font-size: 13px; color: var(--muted); }
+  .result-info strong { color: var(--accent); }
+
+  /* ── Footer ── */
+  .footer {
+    margin-top: 2rem;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* ── Drag active ── */
+  body.drag-active .dropzone { background: var(--accent-dim); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">HM Technology</div>
+  <h1>Background<br/><span>Remover</span></h1>
+  <p>Upload any image and get a clean, transparent background in seconds.</p>
+</div>
+
+<div class="card">
+
+  <!-- Drop zone -->
+  <div class="dropzone" id="dropzone">
+    <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.webp"/>
+    <div class="dz-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <div class="dz-title">Drop your image here</div>
+    <div class="dz-sub">or click to browse your files</div>
+    <div class="dz-formats">
+      <span class="fmt-pill">PNG</span>
+      <span class="fmt-pill">JPG</span>
+      <span class="fmt-pill">WEBP</span>
+    </div>
+  </div>
+
+  <!-- Processing -->
+  <div class="processing" id="processing">
+    <div class="spinner-ring"></div>
+    <div style="text-align:center;">
+      <strong>Removing background…</strong>
+      <p>This usually takes a few seconds</p>
+    </div>
+  </div>
+
+  <!-- Preview -->
+  <div class="preview-area" id="previewArea">
+    <div class="preview-grid">
+      <div>
+        <div class="preview-label">Original</div>
+        <div class="preview-box">
+          <img id="previewOriginal" src="" alt="Original"/>
+        </div>
+      </div>
+      <div>
+        <div class="preview-label">Result</div>
+        <div class="preview-box transparent-bg" id="resultBox">
+          <div class="preview-placeholder" id="resultPlaceholder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M12 8v4l3 3"/>
+            </svg>
+            <span>Processing…</span>
+          </div>
+          <img id="previewResult" src="" alt="Result" style="display:none;"/>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-msg" id="errorMsg"></div>
+
+  <!-- Bottom bar -->
+  <div class="bottom-bar" id="bottomBar" style="display:none;">
+    <div class="file-info" id="fileInfo"></div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-ghost" onclick="reset()">New image</button>
+      <button class="btn btn-primary" id="removeBtn" onclick="removeBg()">Remove background</button>
+    </div>
+  </div>
+
+  <!-- Result bar -->
+  <div class="result-bar" id="resultBar">
+    <div class="result-info">Background removed — <strong>ready to download</strong></div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-ghost" onclick="reset()">New image</button>
+      <a class="btn btn-download" id="downloadBtn" href="#" download="removed_bg.png">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Download PNG
+      </a>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  Powered by HM Technology · Background removal engine by withoutbg
+</div>
+
+<script>
+  const dropzone  = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  let selectedFile = null;
+
+  // ── Drag and drop ──────────────────────────────────────────────────────
+  dropzone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) handleFile(fileInput.files[0]);
+  });
+
+  // ── Handle file selection ──────────────────────────────────────────────
+  function handleFile(file) {
+    const allowed = ['image/png','image/jpeg','image/webp'];
+    if (!allowed.includes(file.type)) {
+      showError('Unsupported file type. Please upload PNG, JPG, or WEBP.');
+      return;
+    }
+
+    selectedFile = file;
+
+    // Show preview of original
+    const reader = new FileReader();
+    reader.onload = e => {
+      document.getElementById('previewOriginal').src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+
+    // Update UI
+    const sizeMB = (file.size / 1024 / 1024).toFixed(2);
+    document.getElementById('fileInfo').innerHTML =
+      `<span>${file.name}</span> · ${sizeMB} MB`;
+
+    document.getElementById('dropzone').style.display    = 'none';
+    document.getElementById('previewArea').classList.add('visible');
+    document.getElementById('bottomBar').style.display   = 'flex';
+    document.getElementById('errorMsg').classList.remove('visible');
+    document.getElementById('resultBar').classList.remove('visible');
+    document.getElementById('previewResult').style.display = 'none';
+    document.getElementById('resultPlaceholder').style.display = 'flex';
+  }
+
+  // ── Remove background ──────────────────────────────────────────────────
+  async function removeBg() {
+    if (!selectedFile) return;
+
+    // Show processing state
+    document.getElementById('previewArea').classList.remove('visible');
+    document.getElementById('bottomBar').style.display  = 'none';
+    document.getElementById('processing').classList.add('visible');
+    document.getElementById('errorMsg').classList.remove('visible');
+
+    const formData = new FormData();
+    formData.append('image', selectedFile);
+
+    try {
+      const response = await fetch('/api/remove-bg', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Something went wrong.');
+      }
+
+      // Get the result image blob
+      const blob = await response.blob();
+      const url  = URL.createObjectURL(blob);
+
+      // Show result
+      document.getElementById('processing').classList.remove('visible');
+      document.getElementById('previewArea').classList.add('visible');
+      document.getElementById('previewResult').src = url;
+      document.getElementById('previewResult').style.display = 'block';
+      document.getElementById('resultPlaceholder').style.display = 'none';
+      document.getElementById('downloadBtn').href = url;
+      document.getElementById('resultBar').classList.add('visible');
+
+    } catch (err) {
+      document.getElementById('processing').classList.remove('visible');
+      document.getElementById('previewArea').classList.add('visible');
+      document.getElementById('bottomBar').style.display = 'flex';
+      showError(err.message);
+    }
+  }
+
+  // ── Reset ──────────────────────────────────────────────────────────────
+  function reset() {
+    selectedFile = null;
+    fileInput.value = '';
+    document.getElementById('dropzone').style.display = 'flex';
+    document.getElementById('previewArea').classList.remove('visible');
+    document.getElementById('processing').classList.remove('visible');
+    document.getElementById('bottomBar').style.display = 'none';
+    document.getElementById('resultBar').classList.remove('visible');
+    document.getElementById('errorMsg').classList.remove('visible');
+    document.getElementById('previewOriginal').src = '';
+    document.getElementById('previewResult').src = '';
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = msg;
+    el.classList.add('visible');
+  }
+</script>
+</body>
+</html>

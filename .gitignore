@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+venv/
+env/
+.DS_Store
+
+# Uploaded and processed images (temporary files, not part of the repo)
+uploads/
+outputs/
